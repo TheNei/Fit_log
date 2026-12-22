@@ -1,0 +1,19 @@
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FitLog · 饮食与训练</title>
+<div id="app" v-cloak>
+<header><nav><b><i>ϟ</i> FitLog</b><span>个人减脂日志</span><small>本地数据</small>
+<select aria-label="显示模式" v-model="theme">
+<option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option>
+</select></nav></header>
+<main>
+<section><div><em>DAILY OVERVIEW</em><h1>每日概览</h1></div>
+<div class="date"><button @click="shift(-1)" aria-label="前一天">‹</button><input type="date" v-model="day"><button @click="shift(1)" aria-label="后一天">›</button></div></section>
+<p v-if="error">{{error}}</p>
+<div class="cards"><article v-for="(name,i) in names" :style="{'--c':colors[i]}"><strong><u></u>{{name}}</strong><h2>{{values[i]??'—'}} <small>{{i?'g':'kcal'}}</small></h2>
+<small>{{i?'目标 '+targets[i]+' g':'按三大营养素估算'}}</small>
+<div v-if="i" class="track"><div :style="{width:Math.min(100,(values[i]||0)/limits[i]*100)+'%'}"></div></div></article></div>
+<article><section><div><h3>营养素摄入趋势</h3><small>{{start}} 至 {{day}} · 克 / 天</small></div>
+<div class="tabs"><button v-for="n in [3,7,30]" :class="{on:n===span}" @click="span=n">{{n}} 天</button></div></section>
+<div ref="plot" class="plot"></div><small>点击图例筛选营养素，点击柱子查看当天记录。空白表示未记录。</small></article>
+<article><section><h3>饮食与训练</h3><strong>{{current?.training || '训练未记录'}}</strong></section>
+<p v-for="line in current?.notes">{{line}}</p><p v-if="!current?.notes?.length">当天暂无饮食记录</p><small>{{current?.remark}}</small></article>
+</main></div><script type="module" src="/main.ts"></script></html>

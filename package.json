@@ -1,0 +1,1 @@
+{"name":"fitlog","private":true,"type":"module","scripts":{"dev":"vite","build":"vite build"},"dependencies":{"echarts":"^6.1.0","typescript":"^5.9.3","vite":"^7.3.8","vue":"^3.5.48"}}
