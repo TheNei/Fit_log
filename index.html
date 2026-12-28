@@ -3,17 +3,81 @@
 <header><nav><b><i>ϟ</i> FitLog</b><span>个人减脂日志</span><small>本地数据</small>
 <select aria-label="显示模式" v-model="theme">
 <option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option>
-</select></nav></header>
-<main>
+</select><button v-if="signed" @click="logout">退出</button></nav></header>
+<main v-if="!signed" class="auth">
+<article><em>FITLOG · 私人日志</em>
+<h1>{{ready?(setup?'设置登录密码':'欢迎回来'):'连接中…'}}</h1>
+<form v-if="ready" @submit.prevent="login">
+<small>{{setup?'首次使用，请设置 10 至 128 位密码，后续用此密码登录。':'输入密码查看你的饮食和训练记录。'}}</small>
+<label>密码<input required type="password" minlength="10" maxlength="128" :autocomplete="setup?'new-password':'current-password'" v-model="password"></label>
+<label v-if="setup">确认密码<input required type="password" minlength="10" maxlength="128" autocomplete="new-password" v-model="confirmPassword"></label>
+<button class="on" :disabled="busy">{{setup?'设置密码并进入':'登录'}}</button>
+</form><p role="alert" v-if="error">{{error}}</p></article></main>
+<main v-show="signed">
+<dialog ref="agentPanel" class="agent" @close="agent.clear()">
+<section><h3>AI 饮食分析</h3><button @click="agentPanel.close()" :disabled="agent.pending">关闭</button></section>
+<p>① 生成分析任务</p>
+<label>截至 {{day}}　<select v-model.number="agent.range" @change="agent.generate" :disabled="agent.pending">
+<option v-for="n in [1,3,7,30]" :value="n">{{n===1?'当天':'近 '+n+' 天'}}</option></select></label>
+<small> {{agent.taskName}}</small>
+<template v-if="agent.text">
+<textarea readonly rows="5" aria-label="分析任务" :value="agent.text" @focus="$event.target.select()"></textarea>
+<button class="on" @click="agent.copy">复制给 Agent</button><button @click="agent.download">下载任务 TXT</button>
+<small style="display:block;margin-top:8px">含饮食原文及其中夹带的运动等描述。发送前请检查，网站不会自动外发。</small>
+<p>② 粘贴分析结果</p>
+<textarea rows="5" v-model="agent.reply" @input="agent.preview=[];agent.notice=''" :disabled="agent.pending" placeholder="粘贴 Agent 返回的 JSON 数组"></textarea>
+<button @click="agent.check" :disabled="!agent.reply || agent.pending">校验并预览</button>
+</template>
+<p v-if="agent.notice" role="status">{{agent.notice}}</p>
+<template v-if="agent.preview.length">
+<p>③ 核对后保存 · 热量 kcal / 蛋白质 g / 脂肪 g / 碳水 g</p>
+<div v-for="r in agent.preview" :key="r.date">
+<strong>{{r.date}}　{{r.coverage==='full'?'全天估算':'部分小计'}}</strong><br>
+<small>原值　{{agent.old(r.date)}}</small><br>
+新值　{{r.kcal}} / {{r.protein}} / {{r.fat}} / {{r.carbs}}<br>
+<small>{{r.assumptions}}</small>
+<div v-if="Math.abs(r.kcal-4*r.protein-9*r.fat-4*r.carbs)>Math.max(50,r.kcal*0.1)">请复核，宏量折算约 {{Math.round(4*r.protein+9*r.fat+4*r.carbs)}} kcal</div>
+</div>
+<p>保存前自动备份。仅替换上述日期的营养估算，保留原文，后续 Markdown 导入将跳过这些日期。</p>
+<button class="on" :disabled="agent.pending" @click="agent.save">确认写入 {{agent.preview.length}} 天</button>
+</template>
+</dialog>
+<dialog ref="editor">
+<form @submit.prevent="save">
+<section><h3>{{editing?'编辑当天':'新增记录'}}</h3><button type="button" @click="editor.close()">取消</button></section>
+<label>日期<input type="date" required :disabled="editing" v-model="form.date"></label>
+<div class="numbers"><label v-for="(field,i) in ['protein','fat','carbs','weightKg']">{{['蛋白质 g','脂肪 g','碳水 g','体重 kg'][i]}}<input type="number" step="any" :min="i===3?0.01:0" :max="i===3?700:5000" v-model.number="form[field]"></label></div>
+<label>饮食记录<textarea rows="4" placeholder="每行一条" v-model="form.notes"></textarea></label>
+<label>训练<input v-model="form.training" maxlength="1000"></label>
+<label>备注<input v-model="form.remark" maxlength="4000"></label>
+<small>营养素手动填写，留空表示未知。修改文字不会重新计算。保存后 Markdown 导入将跳过该日。</small>
+<p v-if="formError" role="alert">{{formError}}</p>
+<button class="on" :disabled="busy">保存记录</button>
+</form></dialog>
+
 <section><div><em>DAILY OVERVIEW</em><h1>每日概览</h1></div>
 <div class="date"><button @click="shift(-1)" aria-label="前一天">‹</button><input type="date" v-model="day"><button @click="shift(1)" aria-label="后一天">›</button></div></section>
 <p v-if="error">{{error}}</p>
+<section class="actions">
+<div><button class="on" @click="edit(false)">＋ 新增记录</button>
+<button class="agentButton" @click="agent.open" :disabled="!day">AI 饮食分析</button><button v-if="current" @click="edit(true)">编辑当天</button>
+<button class="danger" v-if="current" @click="remove" :disabled="busy">删除</button></div>
+<small v-if="backup">{{backup.error || ('最近备份 · '+(backup.latest||'准备中'))}}</small>
+</section>
+<p v-if="current?.nutritionSource"><strong>{{current.nutritionSource}}</strong> · {{current.agent?current.agent.assumptions:current.nutritionSource==='本地食材小计'?'仅统计已匹配且有重量的食材，可能漏餐，请勿当作全天摄入。':current.nutritionSource==='网页录入'?'按手动填写的营养素计算。':'保留原有全天估算，自动小计仅供对照。'}}</p>
 <div class="cards"><article v-for="(name,i) in names" :style="{'--c':colors[i]}"><strong><u></u>{{name}}</strong><h2>{{values[i]??'—'}} <small>{{i?'g':'kcal'}}</small></h2>
-<small>{{i?'目标 '+targets[i]+' g':'按三大营养素估算'}}</small>
+<small>{{i?'目标 '+targets[i]+' g':current?.agent?'Agent 返回热量':'按三大营养素估算'}}</small>
 <div v-if="i" class="track"><div :style="{width:Math.min(100,(values[i]||0)/limits[i]*100)+'%'}"></div></div></article></div>
 <article><section><div><h3>营养素摄入趋势</h3><small>{{start}} 至 {{day}} · 克 / 天</small></div>
 <div class="tabs"><button v-for="n in [3,7,30]" :class="{on:n===span}" @click="span=n">{{n}} 天</button></div></section>
-<div ref="plot" class="plot"></div><small>点击图例筛选营养素，点击柱子查看当天记录。空白表示未记录。</small></article>
+<div ref="plot" class="plot"></div><small>淡色柱为部分小计，实色柱为全天估算或手动录入，空白表示暂无计算结果。点击柱子查看明细。</small></article>
+<article v-if="current?.calculation?.items.length">
+<details :key="day"><summary>食材计算明细 · {{current.calculation.items.length}} 项 · 小计 {{current.calculation.kcal}} kcal</summary>
+<p><small>默认生重，按可食部分计算。蛋白质、脂肪、碳水每克分别按 4、9、4 kcal 折算。点击食材名可查看 USDA 原条目。</small></p>
+<div class="scroll"><table><thead><tr><th>食材</th><th>摄入 g</th><th>蛋白质 g</th><th>脂肪 g</th><th>碳水 g</th></tr></thead>
+<tbody><tr v-for="food in current.calculation.items"><td><a v-if="food.fdc" :href="'https://fdc.nal.usda.gov/food-details/'+food.fdc+'/nutrients'" target="_blank" rel="noreferrer">{{food.name}}</a><span v-else>{{food.name}} · 标签</span></td><td>{{food.g}}</td><td>{{food.protein}}</td><td>{{food.fat}}</td><td>{{food.carbs}}</td></tr></tbody></table></div>
+<p v-if="current.calculation.unmatched.length">未匹配或需复核（部分） · {{current.calculation.unmatched.join('、')}}</p>
+</details></article>
 <article><section><h3>饮食与训练</h3><strong>{{current?.training || '训练未记录'}}</strong></section>
 <p v-for="line in current?.notes">{{line}}</p><p v-if="!current?.notes?.length">当天暂无饮食记录</p><small>{{current?.remark}}</small></article>
 </main></div><script type="module" src="/main.ts"></script></html>

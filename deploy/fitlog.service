@@ -1,0 +1,24 @@
+[Unit]
+Description=FitLog private dashboard
+After=network.target
+
+[Service]
+User=fitlog
+Group=fitlog
+WorkingDirectory=/opt/fitlog
+ExecStart=/opt/fitlog/runtime/venv/bin/python -B -m uvicorn server:app --host 127.0.0.1 --port 8000 --no-proxy-headers --no-access-log
+Restart=on-failure
+RestartSec=8
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/fitlog/data
+MemoryMax=192M
+CPUQuota=50%
+Nice=10
+TasksMax=40
+
+[Install]
+WantedBy=multi-user.target

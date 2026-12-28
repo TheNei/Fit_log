@@ -59,3 +59,16 @@ button{padding:6px 9px}
 small{font-size:12px}
 }
 
+summary{cursor:pointer;font-weight:600;color:var(--accent)}
+.scroll{overflow:auto}table{width:100%;font-size:14px;border-collapse:collapse}
+td,th{white-space:nowrap;text-align:right;padding:10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+td:first-child,th:first-child{text-align:left}td a{color:var(--accent)}
+.auth{max-width:410px;margin:6vh auto}.auth article,dialog{padding:28px}
+.auth h1{margin:10px 0}.actions{margin-top:14px}.danger{color:#d85b53}
+dialog{background:var(--surface);color:var(--ink);width:min(94%,540px);border:1px solid var(--line);border-radius:20px;max-height:90vh}
+dialog::backdrop{background:#081e1cb0}
+form{display:grid;gap:14px}form label{display:grid;gap:6px;font-size:14px}
+form input,textarea{border:1px solid var(--line);border-radius:9px;background:var(--page);padding:10px;color:inherit;cursor:text;font:inherit;min-width:0;width:100%}
+.numbers{display:grid;grid-template-columns:1fr 1fr;gap:10px}button:disabled{opacity:.5}
+@media(max-width:540px){nav small{display:none}nav select{margin-left:auto}nav{gap:5px}}
+.agentButton{color:var(--accent);border:1px solid var(--line);margin:3px}.agent{width:min(94%,680px)}.agent textarea{margin:12px 0;font:13px/1.55 monospace}.agent>div{margin:12px 0;background:var(--page);padding:12px;border-radius:10px;overflow-wrap:anywhere}.agent p{font-size:14px}

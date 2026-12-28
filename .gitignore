@@ -3,3 +3,6 @@ dist/
 package/
 runtime.tgz
 public/records.json
+data/
+__pycache__/
+.venv/
